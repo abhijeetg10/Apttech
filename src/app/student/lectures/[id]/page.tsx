@@ -43,7 +43,6 @@ export default async function VideoPlayer({ params }: { params: Promise<{ id: st
               className={styles.iframeElement}
               allow="autoplay; fullscreen; picture-in-picture"
               allowFullScreen
-              sandbox="allow-scripts allow-same-origin allow-presentation"
             ></iframe>
           </div>
         ) : (
