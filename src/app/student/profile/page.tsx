@@ -21,7 +21,7 @@ export default async function StudentProfilePage() {
   }
 
   return (
-    <div style={{ padding: "2rem" }}>
+    <div>
       <UserProfile 
         initialName={user.name} 
         email={user.email} 
