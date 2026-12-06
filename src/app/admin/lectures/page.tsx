@@ -32,6 +32,12 @@ export default function LecturesPage() {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLecture, setEditingLecture] = useState<Lecture | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [batchFilter, setBatchFilter] = useState("ALL");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [bulkThumbnailUrl, setBulkThumbnailUrl] = useState("");
+  const [bulkSaving, setBulkSaving] = useState(false);
   
   const [formData, setFormData] = useState({ 
     title: "", 
@@ -154,6 +160,7 @@ export default function LecturesPage() {
     try {
       const res = await fetch(`/api/admin/lectures/${id}`, { method: "DELETE" });
       if (res.ok) {
+        setSelectedIds((prev) => prev.filter((item) => item !== id));
         fetchData();
       } else {
         const data = await res.json().catch(() => null);
@@ -170,6 +177,70 @@ export default function LecturesPage() {
     return styles.review;
   };
 
+  const filteredLectures = lectures.filter((lecture) => {
+    const matchesBatch = batchFilter === "ALL" || lecture.batchId === batchFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      lecture.title.toLowerCase().includes(q) ||
+      lecture.subject.toLowerCase().includes(q) ||
+      lecture.faculty.toLowerCase().includes(q);
+    return matchesBatch && matchesSearch;
+  });
+
+  const filteredIds = filteredLectures.map((l) => l.id);
+  const allFilteredSelected =
+    filteredIds.length > 0 && filteredIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectAll = () => {
+    if (allFilteredSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkThumbnailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const thumbCheck = validateThumbnailInput(bulkThumbnailUrl);
+    if (!thumbCheck.valid) {
+      alert(thumbCheck.error);
+      return;
+    }
+
+    setBulkSaving(true);
+    try {
+      const res = await fetch("/api/admin/lectures/bulk-thumbnail", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lectureIds: selectedIds,
+          thumbnailUrl: thumbCheck.normalized || "",
+        }),
+      });
+
+      if (res.ok) {
+        setIsBulkModalOpen(false);
+        setSelectedIds([]);
+        setBulkThumbnailUrl("");
+        fetchData();
+      } else {
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to update lecture thumbnails");
+      }
+    } catch {
+      alert("Network error while updating thumbnails");
+    } finally {
+      setBulkSaving(false);
+    }
+  };
+
   if (loading) return <div style={{ padding: "2rem" }}>Loading lectures...</div>;
 
   return (
@@ -177,18 +248,78 @@ export default function LecturesPage() {
       <div className={styles.header}>
         <div className={styles.title}>
           <h1>Lectures</h1>
-          <p>Manually manage lecture details and schedules</p>
+          <p>Manage lecture details, schedules, and bootcamp thumbnails</p>
         </div>
         <button className={`primary-button ${styles.addBtn}`} onClick={() => openModal()}>
           ➕ New Lecture
         </button>
       </div>
 
+      <div className={styles.toolbar}>
+        <input
+          type="text"
+          className={`form-input ${styles.searchInput}`}
+          placeholder="Search lectures by title, bootcamp/subject, or faculty..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        <select
+          className={`form-input ${styles.filterSelect}`}
+          value={batchFilter}
+          onChange={(e) => setBatchFilter(e.target.value)}
+        >
+          <option value="ALL">All Batches</option>
+          {batches.map((batch) => (
+            <option key={batch.id} value={batch.id}>
+              {batch.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {selectedIds.length > 0 && (
+        <div className={styles.bulkBar}>
+          <span className={styles.bulkCount}>
+            {selectedIds.length} lecture{selectedIds.length === 1 ? "" : "s"} selected
+          </span>
+          <div className={styles.bulkActions}>
+            <button
+              type="button"
+              className="primary-button"
+              style={{ padding: "0.5rem 1rem", fontSize: "0.85rem" }}
+              onClick={() => {
+                setBulkThumbnailUrl("");
+                setIsBulkModalOpen(true);
+              }}
+            >
+              🖼️ Set Thumbnail ({selectedIds.length})
+            </button>
+            <button
+              type="button"
+              className={styles.cancelBtn}
+              style={{ padding: "0.5rem 0.9rem", fontSize: "0.85rem" }}
+              onClick={() => setSelectedIds([])}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className={styles.card}>
         <div className={styles.tableContainer}>
           <table className={styles.table}>
             <thead>
               <tr>
+                <th style={{ width: "44px" }}>
+                  <input
+                    type="checkbox"
+                    className={styles.checkbox}
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAll}
+                    aria-label="Select all filtered lectures"
+                  />
+                </th>
                 <th>Title & Subject</th>
                 <th>Batch</th>
                 <th>Date</th>
@@ -197,8 +328,17 @@ export default function LecturesPage() {
               </tr>
             </thead>
             <tbody>
-              {lectures.map(lecture => (
+              {filteredLectures.map(lecture => (
                 <tr key={lecture.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      className={styles.checkbox}
+                      checked={selectedIds.includes(lecture.id)}
+                      onChange={() => toggleSelectOne(lecture.id)}
+                      aria-label={`Select ${lecture.title}`}
+                    />
+                  </td>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                       <div
@@ -237,9 +377,9 @@ export default function LecturesPage() {
                   </td>
                 </tr>
               ))}
-              {lectures.length === 0 && (
+              {filteredLectures.length === 0 && (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", padding: "2rem" }}>No lectures found.</td>
+                  <td colSpan={6} style={{ textAlign: "center", padding: "2rem" }}>No lectures found.</td>
                 </tr>
               )}
             </tbody>
@@ -382,6 +522,41 @@ export default function LecturesPage() {
               <div className={styles.modalActions}>
                 <button type="button" className={styles.cancelBtn} onClick={() => setIsModalOpen(false)}>Cancel</button>
                 <button type="submit" className="primary-button">{editingLecture ? "Save Changes" : "Create Lecture"}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isBulkModalOpen && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal}>
+            <div className={styles.modalHeader}>
+              <h2>Set Thumbnail for {selectedIds.length} Lecture{selectedIds.length === 1 ? "" : "s"}</h2>
+              <button className={styles.closeBtn} onClick={() => setIsBulkModalOpen(false)}>×</button>
+            </div>
+
+            <form onSubmit={handleBulkThumbnailSubmit}>
+              <ThumbnailField
+                label="Bootcamp / Group Thumbnail"
+                value={bulkThumbnailUrl}
+                onChange={setBulkThumbnailUrl}
+                inheritedLabel="Inherit from Batch"
+                helperText="Applies this thumbnail to all selected lectures at once (great for separate bootcamps within the same batch). Choose 'Inherit from Batch' to clear overrides."
+              />
+
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  className={styles.cancelBtn}
+                  onClick={() => setIsBulkModalOpen(false)}
+                  disabled={bulkSaving}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="primary-button" disabled={bulkSaving}>
+                  {bulkSaving ? "Applying..." : `Apply to ${selectedIds.length} Lecture${selectedIds.length === 1 ? "" : "s"}`}
+                </button>
               </div>
             </form>
           </div>
