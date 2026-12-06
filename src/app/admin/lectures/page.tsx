@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import styles from "./Lectures.module.css";
 import ThumbnailField from "@/components/admin/ThumbnailField";
-import { resolveLectureThumbnail } from "@/lib/thumbnail";
+import { resolveLectureThumbnail, validateThumbnailInput } from "@/lib/thumbnail";
 
 interface Batch {
   id: string;
@@ -46,10 +46,6 @@ export default function LecturesPage() {
     batchId: "" 
   });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
   const fetchData = async () => {
     try {
       const [lecturesRes, batchesRes] = await Promise.all([
@@ -61,12 +57,38 @@ export default function LecturesPage() {
         setLectures(await lecturesRes.json());
         setBatches(await batchesRes.json());
       }
-    } catch (error) {
+    } catch {
       console.error("Failed to fetch data");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetch("/api/admin/lectures"), fetch("/api/admin/batches")])
+      .then(async ([lecturesRes, batchesRes]) => {
+        if (active && lecturesRes.ok && batchesRes.ok) {
+          const [lecturesData, batchesData] = await Promise.all([
+            lecturesRes.json(),
+            batchesRes.json(),
+          ]);
+          if (active) {
+            setLectures(lecturesData);
+            setBatches(batchesData);
+          }
+        }
+      })
+      .catch(() => {
+        console.error("Failed to fetch data");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const openModal = (lecture?: Lecture) => {
     if (lecture) {
@@ -95,6 +117,12 @@ export default function LecturesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const thumbCheck = validateThumbnailInput(formData.thumbnailUrl);
+    if (!thumbCheck.valid) {
+      alert(thumbCheck.error);
+      return;
+    }
+
     const url = editingLecture ? `/api/admin/lectures/${editingLecture.id}` : "/api/admin/lectures";
     const method = editingLecture ? "PUT" : "POST";
 
@@ -102,7 +130,10 @@ export default function LecturesPage() {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          thumbnailUrl: thumbCheck.normalized || "",
+        }),
       });
 
       if (res.ok) {
@@ -112,8 +143,8 @@ export default function LecturesPage() {
         const data = await res.json();
         alert(data.error || "Failed to save lecture");
       }
-    } catch (error) {
-      console.error("Error saving lecture");
+    } catch {
+      alert("Network error while saving lecture");
     }
   };
 
@@ -125,10 +156,11 @@ export default function LecturesPage() {
       if (res.ok) {
         fetchData();
       } else {
-        alert("Failed to delete lecture");
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to delete lecture");
       }
-    } catch (error) {
-      console.error("Error deleting lecture");
+    } catch {
+      alert("Network error while deleting lecture");
     }
   };
 

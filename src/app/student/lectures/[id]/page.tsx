@@ -19,13 +19,31 @@ export default async function VideoPlayer({ params }: { params: Promise<{ id: st
   const lecture = await prisma.lecture.findUnique({
     where: { id },
     include: { 
-      batch: { include: { lectures: true } },
+      batch: {
+        include: {
+          lectures: {
+            where: { status: "Recording Available" },
+            orderBy: { date: "desc" }
+          }
+        }
+      },
       lectureProgress: { where: { userId: user.id } }
     }
   });
 
   if (!lecture) {
     return <div style={{ padding: "2rem" }}>Lecture not found.</div>;
+  }
+
+  if (!user.batchId || lecture.batchId !== user.batchId) {
+    return (
+      <div style={{ padding: "2rem" }}>
+        <p style={{ marginBottom: "1rem" }}>You do not have access to this batch&apos;s lecture.</p>
+        <Link href="/student/lectures" className={styles.backLink}>
+          <span>←</span> Back to Library
+        </Link>
+      </div>
+    );
   }
 
   const batchLectures = lecture.batch.lectures.filter(l => l.id !== lecture.id).slice(0, 3);
@@ -56,7 +74,7 @@ export default async function VideoPlayer({ params }: { params: Promise<{ id: st
             
             <div className={styles.videoControls}>
               <div className={styles.playPause}>⏸</div>
-              <span style={{ fontSize: "0.85rem" }}>0:00 / {lecture.duration || "1:20:10"}</span>
+              <span style={{ fontSize: "0.85rem" }}>0:00 / {lecture.duration ? `${lecture.duration}m` : "1:20:10"}</span>
               <div className={styles.progressBar}>
                 <div className={styles.progressFill}></div>
               </div>
@@ -106,8 +124,7 @@ export default async function VideoPlayer({ params }: { params: Promise<{ id: st
             </div>
           </div>
           
-          {batchLectures.map((l, i) => {
-             const colors = ["#003366", "#1A237E", "#0D47A1"];
+          {batchLectures.map((l) => {
              return (
                <Link href={`/student/lectures/${l.id}`} key={l.id} style={{ textDecoration: 'none', color: 'inherit' }}>
                   <div className={styles.playlistItem}>

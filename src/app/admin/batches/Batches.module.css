@@ -177,7 +177,7 @@
 }
 
 .cancelBtn:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: #f3f4f6;
 }
 
 @keyframes fadeIn {

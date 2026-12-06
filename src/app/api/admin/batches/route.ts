@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import { normalizeThumbnailUrl } from "@/lib/thumbnail";
+import { validateThumbnailInput } from "@/lib/thumbnail";
+import { Prisma } from "@prisma/client";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -14,15 +15,15 @@ export async function GET() {
 
   try {
     const batches = await prisma.batch.findMany({
-      orderBy: { startDate: 'desc' },
+      orderBy: { startDate: "desc" },
       include: {
         _count: {
-          select: { students: true, lectures: true }
-        }
-      }
+          select: { students: true, lectures: true },
+        },
+      },
     });
     return NextResponse.json(batches);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch batches" }, { status: 500 });
   }
 }
@@ -37,25 +38,33 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { name, faculty, driveFolderId, thumbnailUrl, status, startDate } = body;
 
-    if (!name) {
+    if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Batch name is required" }, { status: 400 });
+    }
+
+    const thumbCheck = validateThumbnailInput(thumbnailUrl);
+    if (!thumbCheck.valid) {
+      return NextResponse.json({ error: thumbCheck.error }, { status: 400 });
     }
 
     const newBatch = await prisma.batch.create({
       data: {
-        name,
-        faculty,
-        driveFolderId,
-        thumbnailUrl: normalizeThumbnailUrl(thumbnailUrl),
+        name: String(name).trim(),
+        faculty: faculty ? String(faculty).trim() : null,
+        driveFolderId: driveFolderId ? String(driveFolderId).trim() : null,
+        thumbnailUrl: thumbCheck.normalized,
         status: status || "Active",
         startDate: startDate ? new Date(startDate) : null,
       },
     });
 
     return NextResponse.json(newBatch, { status: 201 });
-  } catch (error: any) {
-    if (error.code === 'P2002') {
-      return NextResponse.json({ error: "A batch with this name already exists" }, { status: 400 });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "A batch with this name already exists" },
+        { status: 400 }
+      );
     }
     return NextResponse.json({ error: "Failed to create batch" }, { status: 500 });
   }

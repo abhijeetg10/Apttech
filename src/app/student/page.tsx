@@ -45,7 +45,7 @@ export default async function StudentDashboard() {
           <p>{batch?.name || "No Batch Assigned"} | Keep going, great things take time!</p>
         </div>
         <div className={styles.quote}>
-          "Consistency today creates success tomorrow."
+          &ldquo;Consistency today creates success tomorrow.&rdquo;
         </div>
       </div>
 
@@ -154,7 +154,7 @@ export default async function StudentDashboard() {
 
           <div className={styles.card}>
             <div className={styles.sectionHeader}>
-              <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>📅 Today's Schedule</h3>
+              <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>📅 Today&apos;s Schedule</h3>
               <Link href="/student/lectures" className={styles.viewAll}>View All ➔</Link>
             </div>
             
@@ -185,8 +185,7 @@ export default async function StudentDashboard() {
         </div>
         
         <div className={styles.latestGrid}>
-          {latestLectures.length > 0 ? latestLectures.map((lecture, i) => {
-            const colors = ["#003366", "#1A237E", "#0D47A1", "#01579B"];
+          {latestLectures.length > 0 ? latestLectures.map((lecture) => {
             return (
               <Link href={`/student/lectures/${lecture.id}`} key={lecture.id}>
                 <div className={styles.lectureCard}>

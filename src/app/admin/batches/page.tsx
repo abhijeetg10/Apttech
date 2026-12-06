@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import styles from "./Batches.module.css";
 import ThumbnailField from "@/components/admin/ThumbnailField";
-import { resolveLectureThumbnail } from "@/lib/thumbnail";
+import { resolveLectureThumbnail, validateThumbnailInput } from "@/lib/thumbnail";
 
 interface Batch {
   id: string;
@@ -23,10 +23,6 @@ export default function BatchesPage() {
   const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
   const [formData, setFormData] = useState({ name: "", faculty: "", driveFolderId: "", thumbnailUrl: "", status: "Active", startDate: "" });
 
-  useEffect(() => {
-    fetchBatches();
-  }, []);
-
   const fetchBatches = async () => {
     try {
       const res = await fetch("/api/admin/batches");
@@ -34,12 +30,30 @@ export default function BatchesPage() {
         const data = await res.json();
         setBatches(data);
       }
-    } catch (error) {
+    } catch {
       console.error("Failed to fetch batches");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/batches")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) setBatches(data);
+      })
+      .catch(() => {
+        console.error("Failed to fetch batches");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const openModal = (batch?: Batch) => {
     if (batch) {
@@ -61,6 +75,12 @@ export default function BatchesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const thumbCheck = validateThumbnailInput(formData.thumbnailUrl);
+    if (!thumbCheck.valid) {
+      alert(thumbCheck.error);
+      return;
+    }
+
     const url = editingBatch ? `/api/admin/batches/${editingBatch.id}` : "/api/admin/batches";
     const method = editingBatch ? "PUT" : "POST";
 
@@ -77,7 +97,11 @@ export default function BatchesPage() {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, driveFolderId: folderId }),
+        body: JSON.stringify({
+          ...formData,
+          driveFolderId: folderId,
+          thumbnailUrl: thumbCheck.normalized || "",
+        }),
       });
 
       if (res.ok) {
@@ -87,8 +111,8 @@ export default function BatchesPage() {
         const data = await res.json();
         alert(data.error || "Failed to save batch");
       }
-    } catch (error) {
-      console.error("Error saving batch");
+    } catch {
+      alert("Network error while saving batch");
     }
   };
 
@@ -100,10 +124,11 @@ export default function BatchesPage() {
       if (res.ok) {
         fetchBatches();
       } else {
-        alert("Failed to delete batch");
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to delete batch");
       }
-    } catch (error) {
-      console.error("Error deleting batch");
+    } catch {
+      alert("Network error while deleting batch");
     }
   };
 

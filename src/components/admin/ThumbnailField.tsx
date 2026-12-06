@@ -5,6 +5,7 @@ import styles from "./ThumbnailField.module.css";
 import {
   THUMBNAIL_PRESETS,
   resolveLectureThumbnail,
+  validateThumbnailInput,
 } from "@/lib/thumbnail";
 
 interface ThumbnailFieldProps {
@@ -18,10 +19,11 @@ interface ThumbnailFieldProps {
 
 const MAX_WIDTH = 1280;
 const MAX_HEIGHT = 720;
+const MAX_DATA_URL_LENGTH = 700_000;
 
 /**
- * Downscales an uploaded image file on a canvas into a lightweight JPEG data URL
- * so custom thumbnails can be stored directly without external object storage.
+ * Downscales an uploaded image file on a canvas into a compact WebP (or JPEG) data URL
+ * so custom thumbnails preserve transparency and stay lightweight without external storage.
  */
 function resizeImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -44,7 +46,20 @@ function resizeImageToDataUrl(file: File): Promise<string> {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.82));
+
+        let dataUrl = canvas.toDataURL("image/webp", 0.85);
+        if (!dataUrl.startsWith("data:image/webp")) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        }
+        if (dataUrl.length > MAX_DATA_URL_LENGTH) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.68);
+        }
+        if (dataUrl.length > MAX_DATA_URL_LENGTH * 2) {
+          reject(new Error("Image is too large even after compression. Please choose a smaller image."));
+          return;
+        }
+
+        resolve(dataUrl);
       };
       img.src = String(reader.result);
     };
@@ -64,7 +79,11 @@ export default function ThumbnailField({
   const [processing, setProcessing] = useState(false);
 
   const trimmed = value.trim();
-  const previewUrl = resolveLectureThumbnail(trimmed || null, inheritedUrl);
+  const validation = validateThumbnailInput(trimmed);
+  const previewUrl = resolveLectureThumbnail(
+    validation.valid ? validation.normalized : null,
+    inheritedUrl
+  );
   const matchedPreset = THUMBNAIL_PRESETS.find((p) => p.url === trimmed);
 
   const statusText = trimmed
@@ -72,7 +91,9 @@ export default function ThumbnailField({
       ? matchedPreset.label
       : trimmed.startsWith("data:image/")
       ? "Uploaded Custom Image"
-      : "Custom URL / Path"
+      : validation.valid
+      ? "Custom URL / Path"
+      : "Invalid URL"
     : inheritedUrl
     ? "Inherited from Batch"
     : "Portal Default";
@@ -100,6 +121,8 @@ export default function ThumbnailField({
       setProcessing(false);
     }
   };
+
+  const validationError = uploadError || (!validation.valid ? validation.error : null);
 
   return (
     <div className="form-group">
@@ -170,7 +193,7 @@ export default function ThumbnailField({
           </label>
         </div>
 
-        {uploadError && <p className={styles.error}>{uploadError}</p>}
+        {validationError && <p className={styles.error}>{validationError}</p>}
         {helperText && <p className={styles.hint}>{helperText}</p>}
       </div>
     </div>

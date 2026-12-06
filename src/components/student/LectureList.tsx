@@ -36,8 +36,6 @@ export default function LectureList({ lectures, batchThumbnailUrl }: LectureList
       return sortOrder === "Latest First" ? dateB - dateA : dateA - dateB;
     });
 
-  const colors = ["#003366", "#1A237E", "#0D47A1", "#01579B"];
-
   return (
     <>
       <div className={styles.filters}>
@@ -105,7 +103,7 @@ export default function LectureList({ lectures, batchThumbnailUrl }: LectureList
         </div>
       ) : (
         <div className={styles.grid}>
-          {filteredLectures.map((lecture, i) => (
+          {filteredLectures.map((lecture) => (
             <Link href={`/student/lectures/${lecture.id}`} key={lecture.id}>
               <div className={styles.lectureCard}>
                 <div 
