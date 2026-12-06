@@ -2,10 +2,13 @@
 
 import { useState, useEffect } from "react";
 import styles from "./Lectures.module.css";
+import ThumbnailField from "@/components/admin/ThumbnailField";
+import { resolveLectureThumbnail } from "@/lib/thumbnail";
 
 interface Batch {
   id: string;
   name: string;
+  thumbnailUrl?: string | null;
 }
 
 interface Lecture {
@@ -17,6 +20,7 @@ interface Lecture {
   duration: number | null;
   meetLink: string | null;
   driveVideoId: string | null;
+  thumbnailUrl?: string | null;
   status: string;
   batchId: string;
   batch: Batch;
@@ -38,6 +42,7 @@ export default function LecturesPage() {
     status: "Scheduled", 
     driveVideoId: "", 
     meetLink: "", 
+    thumbnailUrl: "",
     batchId: "" 
   });
 
@@ -75,13 +80,14 @@ export default function LecturesPage() {
         status: lecture.status,
         driveVideoId: lecture.driveVideoId || "",
         meetLink: lecture.meetLink || "",
+        thumbnailUrl: lecture.thumbnailUrl || "",
         batchId: lecture.batchId,
       });
     } else {
       setEditingLecture(null);
       setFormData({ 
         title: "", subject: "", faculty: "", date: "", duration: "", 
-        status: "Scheduled", driveVideoId: "", meetLink: "", batchId: batches.length > 0 ? batches[0].id : "" 
+        status: "Scheduled", driveVideoId: "", meetLink: "", thumbnailUrl: "", batchId: batches.length > 0 ? batches[0].id : "" 
       });
     }
     setIsModalOpen(true);
@@ -162,8 +168,24 @@ export default function LecturesPage() {
               {lectures.map(lecture => (
                 <tr key={lecture.id}>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{lecture.title}</div>
-                    <div style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>{lecture.subject} • {lecture.faculty}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                      <div
+                        style={{
+                          width: "56px",
+                          height: "32px",
+                          borderRadius: "4px",
+                          backgroundImage: `url("${resolveLectureThumbnail(lecture.thumbnailUrl, lecture.batch?.thumbnailUrl)}")`,
+                          backgroundSize: "cover",
+                          backgroundPosition: "center",
+                          border: "1px solid var(--color-border)",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{lecture.title}</div>
+                        <div style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>{lecture.subject} • {lecture.faculty}</div>
+                      </div>
+                    </div>
                   </td>
                   <td>{lecture.batch?.name}</td>
                   <td>
@@ -310,6 +332,17 @@ export default function LecturesPage() {
                     value={formData.meetLink}
                     onChange={e => setFormData({...formData, meetLink: e.target.value})}
                     placeholder="e.g. https://meet.google.com/..."
+                  />
+                </div>
+
+                <div className={styles.fullWidth}>
+                  <ThumbnailField
+                    label="Lecture Thumbnail Override (Optional)"
+                    value={formData.thumbnailUrl}
+                    onChange={thumbnailUrl => setFormData({ ...formData, thumbnailUrl })}
+                    inheritedUrl={batches.find(b => b.id === formData.batchId)?.thumbnailUrl}
+                    inheritedLabel="Inherit from Batch"
+                    helperText="Leave on Inherit from Batch to use the batch thumbnail automatically, or customize for this lecture."
                   />
                 </div>
               </div>

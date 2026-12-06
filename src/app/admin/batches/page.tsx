@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from "react";
 import styles from "./Batches.module.css";
+import ThumbnailField from "@/components/admin/ThumbnailField";
+import { resolveLectureThumbnail } from "@/lib/thumbnail";
 
 interface Batch {
   id: string;
   name: string;
   faculty?: string | null;
   driveFolderId: string | null;
+  thumbnailUrl?: string | null;
   status: string;
   startDate: string | null;
   _count?: { students: number; lectures: number };
@@ -18,7 +21,7 @@ export default function BatchesPage() {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
-  const [formData, setFormData] = useState({ name: "", faculty: "", driveFolderId: "", status: "Active", startDate: "" });
+  const [formData, setFormData] = useState({ name: "", faculty: "", driveFolderId: "", thumbnailUrl: "", status: "Active", startDate: "" });
 
   useEffect(() => {
     fetchBatches();
@@ -45,12 +48,13 @@ export default function BatchesPage() {
         name: batch.name,
         faculty: batch.faculty || "",
         driveFolderId: batch.driveFolderId || "",
+        thumbnailUrl: batch.thumbnailUrl || "",
         status: batch.status,
         startDate: batch.startDate ? new Date(batch.startDate).toISOString().split('T')[0] : "",
       });
     } else {
       setEditingBatch(null);
-      setFormData({ name: "", faculty: "", driveFolderId: "", status: "Active", startDate: "" });
+      setFormData({ name: "", faculty: "", driveFolderId: "", thumbnailUrl: "", status: "Active", startDate: "" });
     }
     setIsModalOpen(true);
   };
@@ -133,7 +137,23 @@ export default function BatchesPage() {
             <tbody>
               {batches.map(batch => (
                 <tr key={batch.id}>
-                  <td style={{ fontWeight: 600 }}>{batch.name}</td>
+                  <td style={{ fontWeight: 600 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                      <div
+                        style={{
+                          width: "48px",
+                          height: "27px",
+                          borderRadius: "4px",
+                          backgroundImage: `url("${resolveLectureThumbnail(null, batch.thumbnailUrl)}")`,
+                          backgroundSize: "cover",
+                          backgroundPosition: "center",
+                          border: "1px solid var(--color-border)",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{batch.name}</span>
+                    </div>
+                  </td>
                   <td style={{ fontFamily: "monospace", color: "var(--color-text-muted)" }}>
                     {batch.driveFolderId || "Not linked"}
                   </td>
@@ -226,6 +246,14 @@ export default function BatchesPage() {
                   <option value="Completed">Completed</option>
                 </select>
               </div>
+
+              <ThumbnailField
+                label="Batch Thumbnail (Optional)"
+                value={formData.thumbnailUrl}
+                onChange={thumbnailUrl => setFormData({ ...formData, thumbnailUrl })}
+                inheritedLabel="Portal Default"
+                helperText="All lectures in this batch (including Drive-synced ones) will use this thumbnail unless overridden."
+              />
 
               <div className={styles.modalActions}>
                 <button type="button" className={styles.cancelBtn} onClick={() => setIsModalOpen(false)}>Cancel</button>

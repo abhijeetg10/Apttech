@@ -27,7 +27,7 @@ export default async function LecturesLibrary() {
         </div>
       </div>
 
-      <LectureList lectures={lectures} />
+      <LectureList lectures={lectures} batchThumbnailUrl={user?.batch?.thumbnailUrl} />
     </div>
   );
 }

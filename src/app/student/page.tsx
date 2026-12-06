@@ -3,6 +3,7 @@ import styles from "./StudentDashboard.module.css";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { resolveLectureThumbnail } from "@/lib/thumbnail";
 
 export const dynamic = 'force-dynamic';
 
@@ -63,7 +64,7 @@ export default async function StudentDashboard() {
                   width: '320px',
                   minWidth: '320px',
                   height: '180px',
-                  backgroundImage: 'url(/images/thumbnail.jpeg)',
+                  backgroundImage: `url("${resolveLectureThumbnail(nextUpToWatch.thumbnailUrl, batch?.thumbnailUrl)}")`,
                   backgroundSize: 'cover',
                   backgroundPosition: 'center',
                   borderRight: '1px solid var(--color-border)',
@@ -192,7 +193,7 @@ export default async function StudentDashboard() {
                   <div 
                     className={styles.lectureThumb} 
                     style={{ 
-                      backgroundImage: 'url(/images/thumbnail.jpeg)',
+                      backgroundImage: `url("${resolveLectureThumbnail(lecture.thumbnailUrl, batch?.thumbnailUrl)}")`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center',
                       border: '1px solid var(--color-border)'

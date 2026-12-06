@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import styles from "@/app/student/lectures/LecturesLibrary.module.css";
 import { Lecture } from "@prisma/client";
+import { resolveLectureThumbnail } from "@/lib/thumbnail";
 
 interface LectureListProps {
   lectures: Lecture[];
+  batchThumbnailUrl?: string | null;
 }
 
-export default function LectureList({ lectures }: LectureListProps) {
+export default function LectureList({ lectures, batchThumbnailUrl }: LectureListProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("All Subjects");
   const [facultyFilter, setFacultyFilter] = useState("All Faculty");
@@ -109,7 +111,7 @@ export default function LectureList({ lectures }: LectureListProps) {
                 <div 
                   className={styles.lectureThumb} 
                   style={{ 
-                    backgroundImage: 'url(/images/thumbnail.jpeg)',
+                    backgroundImage: `url("${resolveLectureThumbnail(lecture.thumbnailUrl, batchThumbnailUrl)}")`,
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
                     border: '1px solid var(--border-color)'

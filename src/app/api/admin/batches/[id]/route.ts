@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { normalizeThumbnailUrl } from "@/lib/thumbnail";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -13,7 +14,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
   try {
     const body = await request.json();
-    const { name, faculty, driveFolderId, status, startDate } = body;
+    const { name, faculty, driveFolderId, thumbnailUrl, status, startDate } = body;
 
     const updatedBatch = await prisma.batch.update({
       where: { id },
@@ -21,6 +22,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         name,
         faculty,
         driveFolderId,
+        thumbnailUrl: normalizeThumbnailUrl(thumbnailUrl),
         status,
         startDate: startDate ? new Date(startDate) : null,
       },

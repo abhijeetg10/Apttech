@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import MarkCompleteButton from "./MarkCompleteButton";
+import { resolveLectureThumbnail } from "@/lib/thumbnail";
 
 export default async function VideoPlayer({ params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -113,7 +114,7 @@ export default async function VideoPlayer({ params }: { params: Promise<{ id: st
                     <div 
                       className={styles.playlistThumb} 
                       style={{ 
-                        backgroundImage: 'url(/images/thumbnail.jpeg)',
+                        backgroundImage: `url("${resolveLectureThumbnail(l.thumbnailUrl, lecture.batch.thumbnailUrl)}")`,
                         backgroundSize: 'cover',
                         backgroundPosition: 'center'
                       }}

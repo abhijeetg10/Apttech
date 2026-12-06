@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { normalizeThumbnailUrl } from "@/lib/thumbnail";
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export async function GET() {
 
   try {
     const lectures = await prisma.lecture.findMany({
-      include: { batch: { select: { id: true, name: true } } },
+      include: { batch: { select: { id: true, name: true, thumbnailUrl: true } } },
       orderBy: { date: 'desc' }
     });
     return NextResponse.json(lectures);
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { title, subject, faculty, date, duration, status, driveVideoId, meetLink, batchId } = body;
+    const { title, subject, faculty, date, duration, status, driveVideoId, meetLink, thumbnailUrl, batchId } = body;
 
     if (!title || !subject || !faculty || !date || !batchId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
         status: status || "Scheduled",
         driveVideoId: driveVideoId || null,
         meetLink: meetLink || null,
+        thumbnailUrl: normalizeThumbnailUrl(thumbnailUrl),
         batchId,
       },
     });

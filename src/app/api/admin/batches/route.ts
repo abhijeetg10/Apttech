@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { normalizeThumbnailUrl } from "@/lib/thumbnail";
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { name, faculty, driveFolderId, status, startDate } = body;
+    const { name, faculty, driveFolderId, thumbnailUrl, status, startDate } = body;
 
     if (!name) {
       return NextResponse.json({ error: "Batch name is required" }, { status: 400 });
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
         name,
         faculty,
         driveFolderId,
+        thumbnailUrl: normalizeThumbnailUrl(thumbnailUrl),
         status: status || "Active",
         startDate: startDate ? new Date(startDate) : null,
       },
